@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Astro-Clock-HaTha</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      height: 100%;
+      background: #06080f;
+      color: #e8d5a3;
+      font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+      overflow: hidden;
+    }
+
+    #app {
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+      align-items: center;
+      padding: 8px 0 6px;
+      gap: 6px;
+    }
+
+    /* ── Header ─────────────────────────────────────────────── */
+    #header {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 20px;
+      flex-shrink: 0;
+    }
+    #header-left { display: flex; flex-direction: column; gap: 2px; }
+    #time-display { font-size: 20px; font-weight: 600; color: #e8d5a3; letter-spacing: 2px; }
+    #date-row { display: flex; align-items: center; gap: 8px; }
+    #date-display { font-size: 13px; color: #7a8a9a; letter-spacing: 1px; }
+    #sun-badge {
+      background: #1a1400;
+      border-radius: 6px;
+      padding: 2px 6px;
+      border: 1px solid #4a3a00;
+      font-size: 11px;
+      color: #c9a227;
+      letter-spacing: 0.5px;
+      font-weight: 600;
+    }
+    #app-title {
+      font-size: 13px;
+      color: #c9a227;
+      letter-spacing: 0.8px;
+      font-weight: 600;
+      flex: 1;
+      text-align: center;
+    }
+    #settings-btn {
+      padding: 8px 10px;
+      border-radius: 20px;
+      background: #0f1a28;
+      border: 1px solid #1e2d42;
+      cursor: pointer;
+      color: #c9a227;
+      font-size: 17px;
+      line-height: 1;
+      transition: background 0.15s;
+    }
+    #settings-btn:hover { background: #1a2a3a; }
+
+    /* ── Clock ──────────────────────────────────────────────── */
+    #clock-container {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      min-height: 0;
+    }
+    #clock {
+      width: min(calc(100vw - 16px), calc(100dvh - 200px), 520px);
+      height: min(calc(100vw - 16px), calc(100dvh - 200px), 520px);
+    }
+
+    /* ── Info bar ───────────────────────────────────────────── */
+    #info-bar {
+      background: #0a1220;
+      border-radius: 12px;
+      border: 1px solid #1e2d42;
+      padding: 6px 4px;
+      width: 92%;
+      flex-shrink: 0;
+    }
+    .info-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-around;
+      padding: 3px 0;
+    }
+    .info-sep { height: 1px; background: #1e2d42; margin: 0 12px; }
+    .info-item { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 1px; }
+    .info-label { font-size: 8px; color: #5a6a7a; text-transform: uppercase; letter-spacing: 0.5px; }
+    .info-value { font-size: 11px; color: #c9a227; font-weight: 600; }
+    .info-divider { width: 1px; height: 24px; background: #1e2d42; flex-shrink: 0; }
+
+    /* ── Settings overlay ───────────────────────────────────── */
+    #settings-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.75);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    #settings-overlay.open { display: flex; }
+
+    #settings-panel {
+      background: #0a1220;
+      border: 1px solid #1e2d42;
+      border-radius: 16px;
+      padding: 24px;
+      width: min(420px, 100%);
+      max-height: 90dvh;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+    }
+
+    #settings-panel h2 {
+      color: #c9a227;
+      font-size: 16px;
+      letter-spacing: 1px;
+      text-align: center;
+      margin-bottom: 20px;
+    }
+
+    .s-section {
+      background: #060c14;
+      border: 1px solid #1e2d42;
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    .s-section-title {
+      font-size: 11px;
+      color: #c9a227;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      font-weight: 600;
+      margin-bottom: 12px;
+    }
+    .s-label {
+      font-size: 11px;
+      color: #5a6a7a;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 4px;
+      margin-top: 10px;
+    }
+    .s-label:first-of-type { margin-top: 0; }
+    .s-input {
+      background: #0a1220;
+      border: 1px solid #1e2d42;
+      border-radius: 8px;
+      color: #e8d5a3;
+      padding: 9px 12px;
+      font-size: 14px;
+      width: 100%;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    .s-input:focus { border-color: #c9a227; }
+    .s-row { display: flex; gap: 10px; }
+    .s-row > div { flex: 1; }
+
+    .btn {
+      padding: 11px 16px;
+      border-radius: 8px;
+      border: 1px solid;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+      transition: opacity 0.15s, background 0.15s;
+      width: 100%;
+      letter-spacing: 0.3px;
+    }
+    .btn:hover { opacity: 0.85; }
+    .btn-save { background: #c9a227; border-color: #c9a227; color: #06080f; margin-top: 12px; }
+    .btn-gps { background: #0a1a0a; border-color: #33aa44; color: #33aa44; margin-top: 6px; }
+    .btn-close { background: #1a1020; border-color: #334455; color: #8899aa; margin-top: 4px; }
+
+    .preset-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 4px;
+    }
+    .preset-btn {
+      padding: 7px 13px;
+      border-radius: 8px;
+      border: 1px solid #1e2d42;
+      background: #0a1220;
+      color: #7a8a9a;
+      font-size: 13px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .preset-btn:hover { border-color: #c9a227; color: #c9a227; }
+    .preset-btn.active { border-color: #c9a227; background: #1a1400; color: #c9a227; }
+
+    .about-text {
+      font-size: 12px;
+      color: #4a5a6a;
+      line-height: 1.7;
+      white-space: pre-wrap;
+    }
+
+    .s-copyright {
+      font-size: 11px;
+      color: #2a3a4a;
+      text-align: center;
+      margin-top: 8px;
+    }
+  </style>
+</head>
+<body>
+
+<div id="app">
+  <div id="header">
+    <div id="header-left">
+      <span id="time-display">00:00:00</span>
+      <div id="date-row">
+        <span id="date-display"></span>
+        <span id="sun-badge">&#9728; 0</span>
+      </div>
+    </div>
+    <span id="app-title">Astro-Clock-HaTha</span>
+    <button id="settings-btn" onclick="openSettings()" title="Einstellungen">&#9881;</button>
+  </div>
+
+  <div id="clock-container">
+    <svg id="clock" viewBox="0 0 1000 1000" xmlns="http://www.w3.org/2000/svg"></svg>
+  </div>
+
+  <div id="info-bar">
+    <div class="info-row">
+      <div class="info-item">
+        <span class="info-label">Solar Noon</span>
+        <span class="info-value" id="info-solarnoon">--:--</span>
+      </div>
+      <div class="info-divider"></div>
+      <div class="info-item">
+        <span class="info-label">Location</span>
+        <span class="info-value" id="info-location">--</span>
+      </div>
+      <div class="info-divider"></div>
+      <div class="info-item">
+        <span class="info-label">Lat / Lon</span>
+        <span class="info-value" id="info-latlon">--</span>
+      </div>
+    </div>
+    <div class="info-sep"></div>
+    <div class="info-row">
+      <div class="info-item">
+        <span class="info-label">&#127765; Full Moon</span>
+        <span class="info-value" id="info-fullmoon">--</span>
+      </div>
+      <div class="info-divider"></div>
+      <div class="info-item">
+        <span class="info-label">&#127761; New Moon</span>
+        <span class="info-value" id="info-newmoon">--</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Settings -->
+<div id="settings-overlay" onclick="overlayClick(event)">
+  <div id="settings-panel">
+    <h2>&#9881; Einstellungen</h2>
+
+    <div class="s-section">
+      <div class="s-section-title">Standort (f&uuml;r Solar Noon)</div>
+      <div class="s-label">Ortsname</div>
+      <input class="s-input" id="s-name" type="text" placeholder="z.B. Wien">
+      <div class="s-row" style="margin-top:10px;">
+        <div>
+          <div class="s-label">Breitengrad (Lat)</div>
+          <input class="s-input" id="s-lat" type="number" step="0.01" placeholder="48.21">
+        </div>
+        <div>
+          <div class="s-label">L&auml;ngengrad (Lon)</div>
+          <input class="s-input" id="s-lon" type="number" step="0.01" placeholder="16.37">
+        </div>
+      </div>
+      <button class="btn btn-save" onclick="saveLocation()">Speichern</button>
+      <button class="btn btn-gps" onclick="useGPS()">&#128205; GPS verwenden</button>
+    </div>
+
+    <div class="s-section">
+      <div class="s-section-title">Schnellauswahl</div>
+      <div class="preset-grid" id="preset-grid"></div>
+    </div>
+
+    <div class="s-section">
+      <div class="s-section-title">&#8505; &Uuml;ber die Uhr</div>
+      <div class="about-text">Diese Uhr zeigt das aktuelle monatliche Tierkreiszeichen (Empty Room Sign) gem&auml;&szlig; dem Kalender sowie das wahre Tierkreiszeichen (Radiance Sign), das durch die Pr&auml;zession tats&auml;chlich am Sonnenmittagshimmel steht.
+
+Ebene 1 &ndash; Fester Gradring (30 Felder &times; 12&deg;, S&uuml;den = 0&deg;)
+Ebene 2 &ndash; 24-Stunden-Rad (aktuelle Stunde bei S&uuml;den)
+Ebene 3 &ndash; Tierkreisring (dreht sich mit der Erde)
+Ebene 4 &ndash; Sonnenzeiger (1&deg;/Tag ab Fr&uuml;hlings&auml;quinoktium)
+Ebene 5 &ndash; Mondzeiger (synodischer Zyklus)
+Ebene 6 &ndash; Mondphasenkreuz (ausgerichtet auf Monatsphasen)
+
+Die letzten 5 Tage vor dem n&auml;chsten Fr&uuml;hlings&auml;quinoktium (ab Tag 360) sind Epagomenale Tage &ndash; &bdquo;Days out of Time&ldquo; &ndash; Celebration.</div>
+    </div>
+
+    <button class="btn btn-close" onclick="closeSettings()">Schlie&szlig;en</button>
+    <div class="s-copyright">&copy; 2026 Christian Sze&szlig;ny</div>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+// ─── Constants ────────────────────────────────────────────────────────────────
+const CX = 500, CY = 500;
+const L1_OUTER = 430, L1_INNER = 348, L1_MID = 389;
+const L2_OUTER = 334, L2_INNER = 282, L2_MID = 308;
+const L3_OUTER = 268, L3_INNER = 178, L3_MID = 223;
+const CENTER_R = 32, HAND_LEN = 430, CROSS_TIP = 392, PHASE_R = 24;
+
+const SYNODIC_MONTH = 29.53058867;
+const KNOWN_NEW_MOON = new Date('2000-01-06T18:14:00Z');
+
+const ZODIAC_SIGNS = [
+  { abbr:'Ari', dates:'21.03-20.04', element:'fire'  },
+  { abbr:'Tau', dates:'21.04-21.05', element:'earth' },
+  { abbr:'Gem', dates:'22.05-21.06', element:'air'   },
+  { abbr:'Cnc', dates:'22.06-22.07', element:'water' },
+  { abbr:'Leo', dates:'23.07-22.08', element:'fire'  },
+  { abbr:'Vir', dates:'23.08-22.09', element:'earth' },
+  { abbr:'Lib', dates:'23.09-22.10', element:'air'   },
+  { abbr:'Sco', dates:'23.10-21.11', element:'water' },
+  { abbr:'Sgr', dates:'22.11-21.12', element:'fire'  },
+  { abbr:'Cap', dates:'22.12-20.01', element:'earth' },
+  { abbr:'Aqr', dates:'21.01-18.02', element:'air'   },
+  { abbr:'Psc', dates:'19.02-20.03', element:'water' },
+];
+
+const PRESETS = [
+  { name:'Vienna',   lat:48.21,  lng:16.37   },
+  { name:'Berlin',   lat:52.52,  lng:13.40   },
+  { name:'London',   lat:51.51,  lng:-0.13   },
+  { name:'New York', lat:40.71,  lng:-74.01  },
+  { name:'Tokyo',    lat:35.68,  lng:139.69  },
+  { name:'Sydney',   lat:-33.87, lng:151.21  },
+];
+
+// ─── State ────────────────────────────────────────────────────────────────────
+let loc = { latitude: 48.21, longitude: 16.37, name: 'Vienna' };
+try {
+  const s = JSON.parse(localStorage.getItem('clockLocation') || 'null');
+  if (s && s.loc) loc = s.loc;
+} catch(e) {}
+
+let svgReady = false, lastDay = -1, lastMonth = -1, lastZodiac = -1;
+
+// ─── Astronomy ────────────────────────────────────────────────────────────────
+function dayOfYear(d) {
+  return Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 86400000);
+}
+
+function solarNoon(date, lat, lng) {
+  const B = ((dayOfYear(date) - 81) * 360 / 365) * Math.PI / 180;
+  const eot = 9.87 * Math.sin(2*B) - 7.53 * Math.cos(B) - 1.5 * Math.sin(B);
+  const utcH = 12 - (eot + 4 * lng) / 60;
+  const d = new Date(date);
+  d.setUTCHours(0,0,0,0);
+  d.setTime(d.getTime() + utcH * 3600000);
+  return d;
+}
+
+function daysSinceMar21(date) {
+  const yr = date.getFullYear();
+  let mar21 = new Date(yr, 2, 21);
+  let days = Math.floor((date - mar21) / 86400000);
+  if (days < 0) { mar21 = new Date(yr-1, 2, 21); days = Math.floor((date - mar21) / 86400000); }
+  return days;
+}
+
+function sunAngle(date) { return (daysSinceMar21(date) + 1) % 360; }
+
+function moonHandAngle(date) {
+  const pos = [66, 210, 354, 138, 282];
+  return pos[(daysSinceMar21(date)) % 5];
+}
+
+function moonPhaseDays(year, month) {
+  const ref = new Date(Date.UTC(year, month, 1));
+  const sinceRef = (ref - KNOWN_NEW_MOON) / 86400000;
+  const approx = sinceRef / SYNODIC_MONTH;
+  const nmAt = n => new Date(KNOWN_NEW_MOON.getTime() + n * SYNODIC_MONTH * 86400000);
+  const inM = d => d.getUTCFullYear()===year && d.getUTCMonth()===month;
+  const utcD = d => d && inM(d) ? Math.max(1, Math.min(31, d.getUTCDate())) : null;
+
+  let base = null;
+  for (let o=-2; o<=3; o++) {
+    const nm = nmAt(Math.floor(approx)+o);
+    if (inM(new Date(nm.getTime() + 14.77*86400000))) { base=nm; break; }
+  }
+  if (!base) base = nmAt(Math.round(approx));
+
+  const fm = new Date(base.getTime() + 14.77*86400000);
+  const fq = new Date(base.getTime() +  7.38*86400000);
+  const lq = new Date(fm.getTime()   +  7.38*86400000);
+
+  let nmInM = null;
+  for (let o=-2; o<=3; o++) { const nm=nmAt(Math.floor(approx)+o); if(inM(nm)){nmInM=nm;break;} }
+
+  return { fullMoon: utcD(fm), firstQuarter: utcD(fq), lastQuarter: utcD(lq), newMoon: utcD(nmInM) };
+}
+
+function crossRotation(year, month) {
+  const { fullMoon } = moonPhaseDays(year, month);
+  return ((fullMoon ?? 15) - 1) * 12 + 6;
+}
+
+function zodiacIndex(date) {
+  const m = date.getMonth()+1, d = date.getDate();
+  if((m===3&&d>=21)||(m===4&&d<=20)) return 0;
+  if((m===4&&d>=21)||(m===5&&d<=21)) return 1;
+  if((m===5&&d>=22)||(m===6&&d<=21)) return 2;
+  if((m===6&&d>=22)||(m===7&&d<=22)) return 3;
+  if((m===7&&d>=23)||(m===8&&d<=22)) return 4;
+  if((m===8&&d>=23)||(m===9&&d<=22)) return 5;
+  if((m===9&&d>=23)||(m===10&&d<=22)) return 6;
+  if((m===10&&d>=23)||(m===11&&d<=21)) return 7;
+  if((m===11&&d>=22)||(m===12&&d<=21)) return 8;
+  if((m===12&&d>=22)||(m===1&&d<=20)) return 9;
+  if((m===1&&d>=21)||(m===2&&d<=18)) return 10;
+  return 11;
+}
+
+function zodiacRotation(date) {
+  const ci = zodiacIndex(date);
+  return (15 + ((ci-1+12)%12) * 30) % 360;
+}
+
+function elementColor(el) {
+  return {fire:'#e07040',earth:'#c8a030',air:'#cc3333',water:'#8899aa'}[el] || '#aaaaaa';
+}
+
+// ─── SVG helpers ──────────────────────────────────────────────────────────────
+function P(r, deg) {
+  const a = (deg-90) * Math.PI/180;
+  return { x: CX + r*Math.cos(a), y: CY + r*Math.sin(a) };
+}
+
+function arcPath(R, ri, s, e) {
+  const p1=P(R,s), p2=P(R,e), p3=P(ri,e), p4=P(ri,s);
+  const span = ((e-s)%360+360)%360, lg = span>180?1:0;
+  return `M${p1.x} ${p1.y} A${R} ${R} 0 ${lg} 1 ${p2.x} ${p2.y} L${p3.x} ${p3.y} A${ri} ${ri} 0 ${lg} 0 ${p4.x} ${p4.y}Z`;
+}
+
+function tangText(deg, r, txt, fs, fill, dy=0) {
+  const flip = deg>90 && deg<270;
+  const ty = CY - r + dy;
+  const flp = flip ? `rotate(180,${CX},${ty})` : '';
+  return `<g transform="rotate(${deg},${CX},${CY})"><text x="${CX}" y="${ty}" text-anchor="middle" dominant-baseline="middle" font-size="${fs}" fill="${fill}" font-weight="500"${flp?` transform="${flp}"`:''}>${txt}</text></g>`;
+}
+
+// ─── Layer builders ───────────────────────────────────────────────────────────
+function buildLayer1() {
+  const fieldColors = [...Array(10).fill('#cc3333'), ...Array(10).fill('#339933'), ...Array(10).fill('#aaaaaa')];
+  const elemFields = [{f:6,n:'fire'},{f:12,n:'wind'},{f:18,n:'earth'},{f:24,n:'water'},{f:30,n:'eather'}];
+  let h = '';
+  h += `<path d="M${CX} ${CY-458} L${CX+458} ${CY} L${CX} ${CY+458} L${CX-458} ${CY}Z" fill="none" stroke="#c9a227" stroke-width="3" opacity="0.6"/>`;
+  h += `<text x="${CX}" y="${CY-462}" text-anchor="middle" dominant-baseline="auto" font-size="40" fill="#c9a227" font-weight="700">S</text>`;
+  h += `<text x="${CX}" y="${CY+494}" text-anchor="middle" dominant-baseline="auto" font-size="40" fill="#c9a227" font-weight="700">N</text>`;
+  h += `<text x="${CX-462}" y="${CY}" text-anchor="middle" dominant-baseline="middle" font-size="40" fill="#c9a227" font-weight="700">E</text>`;
+  h += `<text x="${CX+462}" y="${CY}" text-anchor="middle" dominant-baseline="middle" font-size="40" fill="#c9a227" font-weight="700">W</text>`;
+  h += `<path d="${arcPath(L1_OUTER,L1_INNER,0,359.99)}" fill="#0f1520"/>`;
+  elemFields.forEach(({f}) => {
+    h += `<path d="${arcPath(L1_OUTER,L1_INNER,(f-1)*12,f*12)}" fill="rgba(140,140,140,0.18)"/>`;
+  });
+  for (let i=0;i<30;i++) { const s=P(L1_OUTER,i*12); h+=`<line x1="${s.x}" y1="${s.y}" x2="${CX}" y2="${CY}" stroke="#334455" stroke-width="0.8"/>`; }
+  for (let i=0;i<360;i++) {
+    const maj=i%12===0, s=P(L1_OUTER,i), e=P(L1_OUTER-(maj?20:8),i);
+    h+=`<line x1="${s.x}" y1="${s.y}" x2="${e.x}" y2="${e.y}" stroke="${maj?'#8899aa':'#3a4a5a'}" stroke-width="${maj?1.8:0.7}"/>`;
+  }
+  for (let i=0;i<30;i++) h += tangText(i*12+6, L1_OUTER-14, String(i*12+6), 15, '#667788');
+  elemFields.forEach(({f,n}) => h += tangText((f-1)*12+6, L1_INNER+18, n, 17, '#8899aa', -2));
+  for (let i=0;i<30;i++) h += tangText(i*12+6, L1_MID+14, String(i+1), 20, fieldColors[i], 8);
+  return `<g id="l1">${h}</g>`;
+}
+
+function buildLayer2() {
+  let h = `<path d="${arcPath(L2_OUTER,L2_INNER,0,359.99)}" fill="#080f1c" stroke="#2a3a52" stroke-width="1.5"/>`;
+  for (let i=0;i<24;i++) { const deg=((-i*15)%360+360)%360, s=P(L2_OUTER,deg); h+=`<line x1="${s.x}" y1="${s.y}" x2="${CX}" y2="${CY}" stroke="#1e2e42" stroke-width="0.8"/>`; }
+  for (let i=0;i<24;i++) {
+    const hr=i+1, deg=((-i*15)%360+360)%360, col=hr%2===1?'#cc4444':'#4488cc';
+    h += tangText(deg, L2_MID, String(hr), 21, col);
+  }
+  return `<g id="l2" transform="rotate(0,${CX},${CY})">${h}</g>`;
+}
+
+function buildLayer3(ci, pi) {
+  const seasons = [{a:0,l:'SE'},{a:90,l:'WS'},{a:180,l:'AE'},{a:270,l:'SS'}];
+  let h = `<path d="${arcPath(L3_OUTER,L3_INNER,0,359.99)}" fill="#060c14" stroke="#1e2e42" stroke-width="1.5"/>`;
+  for (let i=0;i<12;i++) { const deg=((-i*30)%360+360)%360, s=P(L3_OUTER,deg); h+=`<line x1="${s.x}" y1="${s.y}" x2="${CX}" y2="${CY}" stroke="#1e2e42" stroke-width="0.8"/>`; }
+  seasons.forEach(({a,l}) => {
+    const inn=P(L3_INNER,a), out=P(L3_OUTER,a);
+    h+=`<line x1="${inn.x}" y1="${inn.y}" x2="${out.x}" y2="${out.y}" stroke="#33aa44" stroke-width="2.5"/>`;
+    h += tangText(a+5, L3_MID+2, l, 12, '#33aa44');
+  });
+  ZODIAC_SIGNS.forEach((sign,i) => {
+    const deg=((-(i*30+15))%360+360)%360, col=elementColor(sign.element);
+    h += tangText(deg, L3_MID+14, sign.abbr, 19, col);
+    h += tangText(deg, L3_MID-10, sign.dates, 13, col, 6);
+    if (i===pi) h += tangText(deg, L3_MID+32, 'radiance', 13, '#cc3333');
+    if (i===ci) h += tangText(deg, L3_MID+32, 'empty room', 13, '#555566');
+  });
+  return `<g id="l3" transform="rotate(0,${CX},${CY})">${h}</g>`;
+}
+
+function buildSunHand(ang) {
+  let h = `<line x1="${CX}" y1="${CY}" x2="${CX}" y2="${CY-HAND_LEN}" stroke="#c9a227" stroke-width="1.8"/>`;
+  h += `<circle cx="${CX}" cy="${CY-HAND_LEN}" r="16" fill="#f5c518" opacity="0.95"/>`;
+  for (let i=0;i<8;i++) {
+    const ra=(i*45)*Math.PI/180;
+    h+=`<line x1="${CX+19*Math.cos(ra)}" y1="${CY-HAND_LEN+19*Math.sin(ra)}" x2="${CX+25*Math.cos(ra)}" y2="${CY-HAND_LEN+25*Math.sin(ra)}" stroke="#f5c518" stroke-width="2"/>`;
+  }
+  return `<g id="sh" transform="rotate(${ang},${CX},${CY})">${h}</g>`;
+}
+
+function buildMoonHand(ang) {
+  const mr=16;
+  let h = `<line x1="${CX}" y1="${CY}" x2="${CX}" y2="${CY-HAND_LEN}" stroke="#8899aa" stroke-width="1.5"/>`;
+  h += `<defs><clipPath id="cm"><circle cx="${CX}" cy="${CY-HAND_LEN}" r="${mr+1}"/></clipPath></defs>`;
+  h += `<circle cx="${CX}" cy="${CY-HAND_LEN}" r="${mr}" fill="#b0b8c8"/>`;
+  h += `<circle cx="${CX+mr*0.55}" cy="${CY-HAND_LEN}" r="${mr*0.88}" fill="#060c14" clip-path="url(#cm)"/>`;
+  return `<g id="mh" transform="rotate(${ang},${CX},${CY})">${h}</g>`;
+}
+
+function halfMoon(cx,cy,r,lf,rf) {
+  return `<path d="M${cx} ${cy-r} A${r} ${r} 0 0 0 ${cx} ${cy+r}Z" fill="${lf}"/>` +
+         `<path d="M${cx} ${cy-r} A${r} ${r} 0 0 1 ${cx} ${cy+r}Z" fill="${rf}"/>` +
+         `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#7788aa" stroke-width="1.5"/>`;
+}
+
+function buildCross(rot, fm, fq, nm, lq) {
+  const arms=[{a:0,l:'full',d:fm},{a:90,l:'last-q',d:lq},{a:180,l:'new',d:nm},{a:270,l:'first-q',d:fq}];
+  let h='';
+  arms.forEach(({a}) => { const t=P(CROSS_TIP,a); h+=`<line x1="${CX}" y1="${CY}" x2="${t.x}" y2="${t.y}" stroke="#2a3d55" stroke-width="1.5"/>`; });
+  arms.forEach(({a,l,d}) => {
+    const t=P(CROSS_TIP,a), cx=t.x, cy=t.y;
+    if (l==='full')   h+=`<circle cx="${cx}" cy="${cy}" r="${PHASE_R}" fill="#e8dfc8" stroke="#aaaaaa" stroke-width="1.5"/>`;
+    else if (l==='new') h+=`<circle cx="${cx}" cy="${cy}" r="${PHASE_R}" fill="#060c14" stroke="#445566" stroke-width="1.5"/>`;
+    else if (l==='last-q') h+=halfMoon(cx,cy,PHASE_R,'#e8dfc8','#060c14');
+    else h+=halfMoon(cx,cy,PHASE_R,'#060c14','#e8dfc8');
+    if (d!=null) {
+      const flip=a>90&&a<270, ty=CY-CROSS_TIP, flp=flip?`rotate(180,${CX},${ty})`:'';
+      h+=`<g transform="rotate(${a},${CX},${CY})"><text x="${CX}" y="${ty}" text-anchor="middle" dominant-baseline="middle" font-size="17" fill="${l==='full'?'#1a1820':'#ddeeff'}" font-weight="700"${flp?` transform="${flp}"`:''}>${d}</text></g>`;
+    }
+  });
+  return `<g id="cross" transform="rotate(${rot},${CX},${CY})">${h}</g>`;
+}
+
+function arrowPath(ang) {
+  const tip=P(L3_INNER-4,ang), bl=P(L3_INNER-20,ang-4), br=P(L3_INNER-20,ang+4);
+  return `M${tip.x} ${tip.y} L${bl.x} ${bl.y} L${br.x} ${br.y}Z`;
+}
+
+function buildArrows(rot, ci, pi) {
+  const ed=((-(ci*30+15))%360+360)%360, rd=((-(pi*30+15))%360+360)%360;
+  return `<g id="za" transform="rotate(${rot},${CX},${CY})"><path d="${arrowPath(ed)}" fill="#3355cc" stroke="#c9a227" stroke-width="1.2"/><path d="${arrowPath(rd)}" fill="#cc3333" stroke="#c9a227" stroke-width="1.2"/></g>`;
+}
+
+function buildEpag(show) {
+  if (!show) return `<g id="ep"></g>`;
+  return `<g id="ep"><circle cx="${CX}" cy="${CY}" r="${L3_INNER-2}" fill="rgba(6,8,15,0.88)"/>
+    <text x="${CX}" y="${CY-36}" text-anchor="middle" dominant-baseline="middle" font-size="26" fill="#c9a227" font-weight="700">Epagomenal</text>
+    <text x="${CX}" y="${CY+2}"  text-anchor="middle" dominant-baseline="middle" font-size="19" fill="#c9a227">(Days out of Time)</text>
+    <text x="${CX}" y="${CY+38}" text-anchor="middle" dominant-baseline="middle" font-size="23" fill="#c9a227" font-weight="700">Celebration</text>
+  </g>`;
+}
+
+// ─── Full SVG build ───────────────────────────────────────────────────────────
+function compute(now) {
+  const sn = solarNoon(now, loc.latitude, loc.longitude);
+  const snH = sn.getHours() + sn.getMinutes()/60;
+  let h = now.getHours() + now.getMinutes()/60 + now.getSeconds()/3600;
+  if (h===0) h=24;
+  const l2rot = ((h-1)*15) % 360;
+  const baseZ = zodiacRotation(now);
+  const l3rot = ((baseZ + (h - snH)*15) % 360 + 360) % 360;
+  const sa = sunAngle(now);
+  const ma = moonHandAngle(now);
+  const cr = crossRotation(now.getFullYear(), now.getMonth());
+  const ci = zodiacIndex(now);
+  const pi = (ci-1+12)%12;
+  const phases = moonPhaseDays(now.getFullYear(), now.getMonth());
+  const epag = daysSinceMar21(now) >= 360;
+  return { sn, snH, l2rot, l3rot, sa, ma, cr, ci, pi, phases, epag };
+}
+
+function rebuildSVG(now) {
+  const v = compute(now);
+  const ARC_R = L1_INNER+14;
+  const end = v.sa<=1 ? 1.01 : v.sa;
+  const span = ((end-1)%360+360)%360, lg=span>180?1:0;
+  const s=P(ARC_R,1), e=P(ARC_R,end);
+  const arcStart=P(ARC_R,1);
+
+  document.getElementById('clock').innerHTML =
+    `<circle cx="${CX}" cy="${CY}" r="460" fill="#06080f"/>` +
+    buildLayer1() +
+    `<path d="M${s.x} ${s.y} A${ARC_R} ${ARC_R} 0 ${lg} 1 ${e.x} ${e.y}" fill="none" stroke="#f5c518" stroke-width="6" opacity="0.45" stroke-linecap="round"/>` +
+    `<circle cx="${arcStart.x}" cy="${arcStart.y}" r="4" fill="#f5c518" opacity="0.65"/>` +
+    `<circle cx="${CX}" cy="${CY}" r="${L1_INNER-1}" fill="#06080f"/>` +
+    buildLayer2() +
+    `<circle cx="${CX}" cy="${CY-L2_OUTER}" r="4" fill="#e8d5a3"/>` +
+    `<circle cx="${CX}" cy="${CY}" r="${L2_INNER-1}" fill="#06080f"/>` +
+    buildLayer3(v.ci, v.pi) +
+    `<circle cx="${CX}" cy="${CY}" r="${L3_INNER-1}" fill="#06080f"/>` +
+    buildArrows(v.l3rot, v.ci, v.pi) +
+    buildCross(v.cr, v.phases.fullMoon, v.phases.firstQuarter, v.phases.newMoon, v.phases.lastQuarter) +
+    buildSunHand(v.sa) +
+    buildMoonHand(v.ma) +
+    `<circle cx="${CX}" cy="${CY}" r="${CENTER_R}" fill="#0f1a28" stroke="#c9a227" stroke-width="2"/>` +
+    `<circle cx="${CX}" cy="${CY}" r="${CENTER_R*0.5}" fill="#c9a227" opacity="0.7"/>` +
+    buildEpag(v.epag) +
+    `<text x="30" y="980" text-anchor="start" dominant-baseline="auto" font-size="20" fill="#2a3a4a" font-style="italic">\u00a9 2026 Christian Sze\u00dfny</text>`;
+
+  return v;
+}
+
+function updateRotations(l2rot, l3rot) {
+  document.getElementById('l2')?.setAttribute('transform', `rotate(${l2rot},${CX},${CY})`);
+  document.getElementById('l3')?.setAttribute('transform', `rotate(${l3rot},${CX},${CY})`);
+  document.getElementById('za')?.setAttribute('transform', `rotate(${l3rot},${CX},${CY})`);
+}
+
+// ─── Info bar & header update ─────────────────────────────────────────────────
+function updateUI(now, v) {
+  document.getElementById('time-display').textContent =
+    now.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
+  document.getElementById('date-display').textContent =
+    now.toLocaleDateString([], {day:'2-digit',month:'2-digit',year:'numeric'});
+  document.getElementById('sun-badge').textContent = '\u2600 ' + Math.round(v.sa);
+
+  document.getElementById('info-solarnoon').textContent =
+    v.sn.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',hour12:false});
+  document.getElementById('info-location').textContent = loc.name;
+  document.getElementById('info-latlon').textContent =
+    `${loc.latitude.toFixed(2)}\u00b0 / ${loc.longitude.toFixed(2)}\u00b0`;
+
+  const mm = String(now.getMonth()+1).padStart(2,'0');
+  document.getElementById('info-fullmoon').textContent =
+    v.phases.fullMoon!=null ? `${String(v.phases.fullMoon).padStart(2,'0')}.${mm}.` : '--';
+  document.getElementById('info-newmoon').textContent =
+    v.phases.newMoon!=null ? `${String(v.phases.newMoon).padStart(2,'0')}.${mm}.` : '--';
+}
+
+// ─── Main tick ────────────────────────────────────────────────────────────────
+function tick() {
+  const now = new Date();
+  const day = now.getDate(), month = now.getMonth(), zi = zodiacIndex(now);
+  const needRebuild = !svgReady || lastDay!==day || lastMonth!==month || lastZodiac!==zi;
+
+  let v;
+  if (needRebuild) {
+    v = rebuildSVG(now);
+    svgReady = true; lastDay=day; lastMonth=month; lastZodiac=zi;
+  } else {
+    v = compute(now);
+    updateRotations(v.l2rot, v.l3rot);
+  }
+  updateUI(now, v);
+}
+
+// ─── Settings ─────────────────────────────────────────────────────────────────
+function openSettings() {
+  document.getElementById('s-name').value = loc.name;
+  document.getElementById('s-lat').value  = loc.latitude;
+  document.getElementById('s-lon').value  = loc.longitude;
+  updatePresetButtons();
+  document.getElementById('settings-overlay').classList.add('open');
+}
+
+function closeSettings() {
+  document.getElementById('settings-overlay').classList.remove('open');
+}
+
+function overlayClick(e) {
+  if (e.target === document.getElementById('settings-overlay')) closeSettings();
+}
+
+function applyLocation(newLoc, gps) {
+  loc = newLoc;
+  localStorage.setItem('clockLocation', JSON.stringify({loc, gps}));
+  svgReady = false;
+  tick();
+}
+
+function saveLocation() {
+  const name = document.getElementById('s-name').value.trim() || 'Custom';
+  const lat  = parseFloat(document.getElementById('s-lat').value);
+  const lng  = parseFloat(document.getElementById('s-lon').value);
+  if (isNaN(lat)||lat<-90||lat>90)   { alert('Ungültiger Breitengrad (-90 bis 90)'); return; }
+  if (isNaN(lng)||lng<-180||lng>180) { alert('Ungültiger Längengrad (-180 bis 180)'); return; }
+  applyLocation({latitude:lat, longitude:lng, name}, false);
+  updatePresetButtons();
+  closeSettings();
+}
+
+function useGPS() {
+  if (!navigator.geolocation) { alert('GPS nicht verfügbar'); return; }
+  navigator.geolocation.getCurrentPosition(
+    pos => {
+      const nl = {latitude:pos.coords.latitude, longitude:pos.coords.longitude, name:'GPS'};
+      document.getElementById('s-name').value = 'GPS';
+      document.getElementById('s-lat').value  = nl.latitude.toFixed(4);
+      document.getElementById('s-lon').value  = nl.longitude.toFixed(4);
+      applyLocation(nl, true);
+      updatePresetButtons();
+    },
+    () => alert('GPS-Standort konnte nicht abgerufen werden.'),
+    {enableHighAccuracy:false, timeout:10000}
+  );
+}
+
+function updatePresetButtons() {
+  document.querySelectorAll('.preset-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.name === loc.name);
+  });
+}
+
+// Build preset buttons
+(function() {
+  const grid = document.getElementById('preset-grid');
+  PRESETS.forEach(p => {
+    const btn = document.createElement('button');
+    btn.className = 'preset-btn' + (p.name===loc.name?' active':'');
+    btn.textContent = p.name;
+    btn.dataset.name = p.name;
+    btn.onclick = () => {
+      document.getElementById('s-name').value = p.name;
+      document.getElementById('s-lat').value  = p.lat;
+      document.getElementById('s-lon').value  = p.lng;
+      applyLocation({latitude:p.lat, longitude:p.lng, name:p.name}, false);
+      updatePresetButtons();
+      closeSettings();
+    };
+    grid.appendChild(btn);
+  });
+})();
+
+// ─── Start ────────────────────────────────────────────────────────────────────
+tick();
+setInterval(tick, 1000);
+</script>
+</body>
+</html>
